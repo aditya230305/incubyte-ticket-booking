@@ -84,6 +84,8 @@ Copilot also reviewed the booking screens. The UI disables the action currently 
 
 [GitHub Copilot chat export](prompts/copilot-chat.json)
 
+ChatGPT helped design and implement the Next.js frontend refresh from my visual references. Its work included translating the concert-inspired direction into the Box Office design system, building the responsive landing, discovery, event detail, checkout, and ticket screens, and connecting the updated interface to the existing FastAPI booking workflows.
+
 ## Deploy on Render
 
 Create a Docker Web Service from the repository root. Use `/healthz` as the health check and set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the service environment to initialize the administrator on first startup. Use a fresh password for the deployed admin and keep it out of Git.
