@@ -44,6 +44,9 @@ def book(path: Path, *, event_id: int, user_id: int, tickets: int) -> int:
         now = utc_timestamp()
         if event["starts_at"] <= now:
             raise BookingConflict("This event has already started.")
+        total_cents = tickets * event["price_cents"]
+        if total_cents > 2**63 - 1:
+            raise BookingConflict("The booking total exceeds the supported amount.")
         updated = connection.execute(
             """UPDATE events SET seats_available = seats_available - ?
                WHERE id = ? AND seats_available >= ?""",
@@ -55,7 +58,7 @@ def book(path: Path, *, event_id: int, user_id: int, tickets: int) -> int:
         booking = connection.execute(
             """INSERT INTO bookings (event_id, user_id, tickets, total_cents, booked_at)
                VALUES (?, ?, ?, ?, ?)""",
-            (event_id, user_id, tickets, tickets * event["price_cents"], now),
+            (event_id, user_id, tickets, total_cents, now),
         )
         return booking.lastrowid
 

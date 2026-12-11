@@ -41,6 +41,16 @@ Open <http://localhost:5173>. Sign in as the administrator and create an event w
 - Sign-in returns an opaque bearer token valid for one hour. The database stores the token digest and a salted scrypt password hash.
 - Event times are stored in UTC and displayed in the browser's local timezone. Events with booking history are kept to preserve the associated records.
 
+## Screenshots
+
+### Upcoming events and admin controls
+
+![Upcoming events and admin controls](docs/screenshots/events.jpg)
+
+### Confirmed booking
+
+![Confirmed booking and cancellation control](docs/screenshots/bookings.jpg)
+
 ## Tests
 
 Activate the backend virtual environment and run from `backend`:
