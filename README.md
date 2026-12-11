@@ -68,3 +68,9 @@ GitHub Copilot reviewed the SQLite booking and cancellation design and suggested
 Copilot also reviewed the booking screens. The UI disables the action currently being submitted, refreshes event availability and booking history after successful changes or conflicts, and keeps the previous results visible while refreshing. The advice helped identify concurrency and stale availability cases to check early.
 
 [GitHub Copilot chat export](prompts/copilot-chat.json)
+
+## Deploy on Render
+
+Create a Docker Web Service from the repository root. Use `/healthz` as the health check and set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the service environment to initialize the administrator on first startup. Use a fresh password for the deployed admin and keep it out of Git.
+
+The Docker image serves React and the API on the same origin. For persistent SQLite data, attach a Render disk at `/app/data` and run one service instance. A free Render service is suitable for a disposable demo. Its local SQLite data can reset when the service restarts or redeploys.

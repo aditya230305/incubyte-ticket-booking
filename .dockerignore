@@ -1,0 +1,11 @@
+.git
+.venv
+**/.venv
+**/__pycache__
+**/node_modules
+**/.vite-cache
+**/dist
+**/*.sqlite3*
+**/.env
+docs
+prompts

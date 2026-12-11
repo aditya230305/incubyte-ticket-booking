@@ -12,6 +12,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.security import HTTPBearer
+from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
 from tickets.inventory import BookingConflict, BookingNotFound, book, cancel, utc_timestamp
@@ -137,6 +138,10 @@ def create_app(path: Path, admin: Credentials | None = None):
 
     signed_in = [Depends(current_user)]
     admin_only = [Depends(require_admin)]
+
+    @app.get("/healthz", include_in_schema=False)
+    def health():
+        return {"status": "ok"}
 
     @app.post("/api/auth/register", status_code=201)
     def register(credentials: Credentials):
@@ -286,4 +291,8 @@ def from_environment():
     if bool(email) != bool(password):
         raise RuntimeError("Set both ADMIN_EMAIL and ADMIN_PASSWORD to initialize an administrator.")
     admin = Credentials(email=email, password=password) if email else None
-    return create_app(Path(os.environ.get("DATABASE_PATH", "tickets.sqlite3")), admin)
+    app = create_app(Path(os.environ.get("DATABASE_PATH", "tickets.sqlite3")), admin)
+    frontend_directory = os.environ.get("FRONTEND_DIRECTORY")
+    if frontend_directory:
+        app.mount("/", StaticFiles(directory=frontend_directory, html=True), name="frontend")
+    return app
