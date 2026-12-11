@@ -106,3 +106,90 @@ class TicketAPITest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(event["seats_available"], 4)
         self.assertEqual(self.request("DELETE", path, token=admin)[0], 409)
+
+    def test_authentication_and_admin_permissions(self):
+        credentials = {"email": "member@example.com", "password": "member-password"}
+        self.assertEqual(self.request("POST", "/api/auth/register", {**credentials, "email": "invalid"})[0], 422)
+        self.assertEqual(self.request("POST", "/api/auth/register", {**credentials, "password": "short"})[0], 422)
+        status, registered = self.request("POST", "/api/auth/register", {**credentials, "role": "admin"})
+        self.assertEqual((status, registered["role"]), (201, "customer"))
+        self.assertNotIn("password", registered)
+        self.assertEqual(self.request("POST", "/api/auth/login", {**credentials, "password": "wrong-password"})[0], 401)
+        _, session = self.request("POST", "/api/auth/login", credentials)
+        token = session["access_token"]
+        for method, path, data in (
+            ("GET", "/api/events/search", None),
+            ("GET", "/api/bookings/me", None),
+            ("POST", "/api/events/1/book", {"tickets": 1}),
+            ("POST", "/api/bookings/1/cancel", None),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.request(method, path, data)[0], 401)
+                self.assertEqual(self.request(method, path, data, "invalid-token")[0], 401)
+        self.assertEqual(self.request("POST", "/api/events/1/add-seats", {"seats": 1}, token)[0], 403)
+        self.assertEqual(self.request("DELETE", "/api/events/1", token=token)[0], 403)
+
+    def test_event_validation_and_search_filters(self):
+        _, account = self.request("POST", "/api/auth/login", self.admin)
+        token = account["access_token"]
+        now = datetime.now(timezone.utc)
+        payload = {
+            "code": "JAZZ", "name": "Late Night Jazz", "venue": "City Hall", "category": "Music",
+            "starts_at": (now + timedelta(days=2)).isoformat(), "ticket_price": "249.50",
+            "seats_available": 2,
+        }
+        for field, value in (("ticket_price", "2.999"), ("ticket_price", "-1"),
+                             ("seats_available", -1), ("starts_at", "2030-01-01T12:00:00"),
+                             ("code", "   ")):
+            with self.subTest(field=field, value=value):
+                self.assertEqual(self.request("POST", "/api/events", {**payload, field: value}, token)[0], 422)
+        _, first = self.request("POST", "/api/events", payload, token)
+        _, other = self.request("POST", "/api/events", {
+            **payload, "code": "SPORT", "name": "Sunday Rally", "venue": "Tennis Club",
+            "category": "Sports", "ticket_price": "100.00",
+            "starts_at": (now + timedelta(days=4)).isoformat(),
+        }, token)
+        _, past = self.request("POST", "/api/events", {
+            **payload, "code": "PAST", "starts_at": (now - timedelta(days=1)).isoformat(),
+        }, token)
+        self.assertEqual(self.request("POST", f"/api/events/{past['id']}/book", {"tickets": 1}, token)[0], 409)
+        self.assertEqual(self.request("PUT", f"/api/events/{other['id']}", payload, token)[0], 409)
+        for query in ("name=jazz", "venue=hall", "category=music", "min_price=200",
+                      "max_price=250&min_price=249.50", "name=jazz&venue=hall&category=music"):
+            with self.subTest(query=query):
+                status, found = self.request("GET", f"/api/events/search?{query}", token=token)
+                self.assertEqual(status, 200)
+                self.assertEqual([event["id"] for event in found], [first["id"]])
+        from urllib.parse import urlencode
+
+        date_query = urlencode({
+            "date_from": (now + timedelta(days=1)).isoformat(),
+            "date_to": (now + timedelta(days=3)).isoformat(),
+        })
+        self.assertEqual([event["id"] for event in self.request(
+            "GET", f"/api/events/search?{date_query}", token=token
+        )[1]], [first["id"]])
+        self.assertEqual(self.request("GET", "/api/events/search?min_price=2&max_price=1", token=token)[0], 422)
+        self.assertEqual(self.request("DELETE", f"/api/events/{other['id']}", token=token)[0], 204)
+        self.assertEqual(self.request("DELETE", f"/api/events/{other['id']}", token=token)[0], 404)
+        self.assertEqual(self.request("POST", f"/api/events/{first['id']}/add-seats", {"seats": 0}, token)[0], 422)
+
+    def test_started_booking_cannot_be_cancelled(self):
+        _, account = self.request("POST", "/api/auth/login", self.admin)
+        token = account["access_token"]
+        now = datetime.now(timezone.utc)
+        payload = {
+            "code": "TIME", "name": "Time Test", "venue": "City Hall", "category": "Talk",
+            "starts_at": (now + timedelta(days=2)).isoformat(), "ticket_price": "1.00",
+            "seats_available": 1,
+        }
+        _, event = self.request("POST", "/api/events", payload, token)
+        path = f"/api/events/{event['id']}"
+        _, booking = self.request("POST", f"{path}/book", {"tickets": 1}, token)
+        self.assertEqual(self.request("POST", f"{path}/book", {"tickets": 1}, token)[0], 409)
+        payload.update(starts_at=(now - timedelta(days=1)).isoformat(), seats_available=0)
+        self.assertEqual(self.request("PUT", path, payload, token)[0], 200)
+        self.assertEqual(self.request("POST", f"/api/bookings/{booking['id']}/cancel", token=token)[0], 409)
+        _, bookings = self.request("GET", "/api/bookings/me", token=token)
+        self.assertEqual(bookings[0]["status"], "confirmed")
+        self.assertEqual(self.request("POST", "/api/bookings/999/cancel", token=token)[0], 404)

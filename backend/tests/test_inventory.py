@@ -68,3 +68,31 @@ class InventoryRaceTests(unittest.TestCase):
         booking_id = book(self.path, event_id=1, user_id=1, tickets=1)
         self.race(lambda: cancel(self.path, booking_id=booking_id, user_id=1))
         self.assertEqual(self.inventory_and_bookings(), (1, [("cancelled", 1, 25000)]))
+
+    def test_failed_booking_insert_rolls_back_inventory(self):
+        with closing(sqlite3.connect(self.path)) as connection, connection:
+            connection.execute("""
+                CREATE TRIGGER reject_booking BEFORE INSERT ON bookings
+                BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END
+            """)
+        with self.assertRaises(sqlite3.IntegrityError):
+            book(self.path, event_id=1, user_id=1, tickets=1)
+        self.assertEqual(self.inventory_and_bookings(), (1, []))
+
+    def test_failed_seat_restore_rolls_back_cancellation(self):
+        booking_id = book(self.path, event_id=1, user_id=1, tickets=1)
+        with closing(sqlite3.connect(self.path)) as connection, connection:
+            connection.execute("""
+                CREATE TRIGGER reject_restore BEFORE UPDATE OF seats_available ON events
+                BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END
+            """)
+        with self.assertRaises(sqlite3.IntegrityError):
+            cancel(self.path, booking_id=booking_id, user_id=1)
+        self.assertEqual(self.inventory_and_bookings(), (0, [("confirmed", 1, 25000)]))
+
+    def test_booking_total_above_sqlite_integer_limit_is_rejected(self):
+        with closing(sqlite3.connect(self.path)) as connection, connection:
+            connection.execute("UPDATE events SET seats_available=1000000000, price_cents=9999999999")
+        with self.assertRaisesRegex(BookingConflict, "total"):
+            book(self.path, event_id=1, user_id=1, tickets=1_000_000_000)
+        self.assertEqual(self.inventory_and_bookings(), (1_000_000_000, []))
