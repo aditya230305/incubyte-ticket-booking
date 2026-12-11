@@ -15,6 +15,7 @@ from fastapi.security import HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
+from tickets.demo_catalog import demo_rows
 from tickets.inventory import BookingConflict, BookingNotFound, book, cancel, utc_timestamp
 
 SCHEMA = """
@@ -101,7 +102,7 @@ def price_response(row, cents, field):
     return result
 
 
-def create_app(path: Path, admin: Credentials | None = None):
+def create_app(path: Path, admin: Credentials | None = None, *, seed_demo: bool = False):
     app = FastAPI(title="Event Ticket Booking")
 
     @contextmanager
@@ -113,6 +114,15 @@ def create_app(path: Path, admin: Credentials | None = None):
 
     with database() as db:
         db.executescript(SCHEMA)
+        if seed_demo:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("SELECT 1 FROM events LIMIT 1").fetchone():
+                db.executemany(
+                    """INSERT INTO events
+                       (code, name, venue, category, starts_at, price_cents, seats_available)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    demo_rows(),
+                )
         if admin:
             db.execute(
                 """INSERT INTO users (email, password, role) VALUES (?, ?, 'admin')
@@ -305,7 +315,11 @@ def from_environment():
     if bool(email) != bool(password):
         raise RuntimeError("Set both ADMIN_EMAIL and ADMIN_PASSWORD to initialize an administrator.")
     admin = Credentials(email=email, password=password) if email else None
-    app = create_app(Path(os.environ.get("DATABASE_PATH", "tickets.sqlite3")), admin)
+    app = create_app(
+        Path(os.environ.get("DATABASE_PATH", "tickets.sqlite3")),
+        admin,
+        seed_demo=os.environ.get("SEED_DEMO_CATALOG") == "1",
+    )
     frontend_directory = os.environ.get("FRONTEND_DIRECTORY")
     if frontend_directory:
         app.mount("/", StaticFiles(directory=frontend_directory, html=True), name="frontend")

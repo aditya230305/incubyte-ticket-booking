@@ -10,6 +10,7 @@ FROM python:3.13-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     DATABASE_PATH=/app/data/tickets.sqlite3 \
+    SEED_DEMO_CATALOG=1 \
     HOSTNAME=0.0.0.0 \
     PORT=10000 \
     NODE_ENV=production

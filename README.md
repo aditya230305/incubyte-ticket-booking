@@ -91,3 +91,5 @@ ChatGPT helped design and implement the Next.js frontend refresh from my visual 
 Create a Docker Web Service from the repository root. Use `/healthz` as the health check and set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the service environment to initialize the administrator on first startup. Use a fresh password for the deployed admin and keep it out of Git.
 
 The Docker image runs the standalone Next.js server and FastAPI together. The public Next.js server proxies API requests to FastAPI on the loopback interface. For persistent SQLite data, attach a Render disk at `/app/data` and run one service instance. A free Render service is suitable for a disposable demo. Its local SQLite data can reset when the service restarts or redeploys.
+
+The Docker image loads the 18 public sample events when the catalog is empty. Set `SEED_DEMO_CATALOG=0` to disable this. The sample data does not recreate accounts or bookings after a database reset.
