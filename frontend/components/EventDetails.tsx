@@ -12,11 +12,11 @@ export function useEvent(id: string) {
   return { event: events.find(item => item.id === id) ?? examples.find(item => item.id === id), loading: !ready || loading, session }
 }
 
-export function MissingEvent({ loading, signedIn, path }: { loading: boolean; signedIn: boolean; path: string }) {
+export function MissingEvent({ loading }: { loading: boolean }) {
   return <section className="shell screen"><div className="paper">
     <h1>{loading ? 'Loading event…' : 'Event unavailable'}</h1>
-    {!loading && <p>{signedIn ? 'This event may have started or been removed.' : 'Sign in to view this event.'}</p>}
-    {!loading && <Link className="pill primary" href={signedIn ? '/explore' : `/account?next=${encodeURIComponent(path)}`}>{signedIn ? 'Explore events' : 'Sign in'} <ArrowUpRight size={18} aria-hidden /></Link>}
+    {!loading && <p>This event may have started or been removed.</p>}
+    {!loading && <Link className="pill primary" href="/explore">Explore events <ArrowUpRight size={18} aria-hidden /></Link>}
   </div></section>
 }
 
@@ -28,7 +28,7 @@ export function EventDetails({ id }: { id: string }) {
   const { event, loading, session } = useEvent(id)
   const { saved, toggleSave } = useBox()
   const reduced = useReducedMotion()
-  if (!event) return <MissingEvent loading={loading} signedIn={!!session} path={`/events/${id}`} />
+  if (!event) return <MissingEvent loading={loading} />
   const open = isOpen(event)
   const selected = saved.includes(id)
   const mapQuery = event.coords ? event.coords.join(',') : event.venue
@@ -52,7 +52,7 @@ export function EventDetails({ id }: { id: string }) {
     <aside className="reserve-card paper"><p className="eyebrow">Tickets</p><h2>Reserve your spot</h2><p className="reserve-price">{money(event.price)} <small>per ticket</small></p>
       <div className="capacity-stats">{event.joined !== undefined && <div><Users aria-hidden /><span><strong>{event.joined} joined</strong><small>People</small></span></div>}<div><Flame aria-hidden /><span><strong>{event.remaining} spots left</strong><small>Limited capacity</small></span></div></div>
       {percent !== undefined && <div className="progress-track" role="progressbar" aria-label="Booked capacity" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}><motion.span initial={{ width: reduced ? `${percent}%` : 0 }} animate={{ width: `${percent}%` }} transition={{ duration: reduced ? 0 : .45 }} /></div>}
-      {open ? <Link className="pill primary full" href={`/book/${id}`}>Reserve spot <ArrowUpRight size={19} aria-hidden /></Link> : <button disabled className="pill primary full">{event.remaining ? 'Event started' : 'Sold out'}</button>}
+      {open ? <Link className="pill primary full" href={session || event.sample ? `/book/${id}` : `/account?next=${encodeURIComponent(`/book/${id}`)}`}>{session || event.sample ? 'Reserve spot' : 'Sign in to reserve'} <ArrowUpRight size={19} aria-hidden /></Link> : <button disabled className="pill primary full">{event.remaining ? 'Event started' : 'Sold out'}</button>}
     </aside>
   </section>
 }

@@ -1,7 +1,7 @@
 import { Category, Event, photos } from '@/data/events'
 
 export type Session = { access_token: string; role: 'admin' | 'customer' }
-export type ApiEvent = { id: number; code: string; name: string; category: string; venue: string; starts_at: string; ticket_price: string; seats_available: number; joined?: number }
+export type ApiEvent = { id: number; code?: string; name: string; category: string; venue: string; starts_at: string; ticket_price: string; seats_available: number; joined?: number }
 export type Booking = { id: number; event_id: number; tickets: number; total_price: string; status: 'confirmed' | 'cancelled'; name: string; starts_at: string; venue: string }
 
 export class ApiError extends Error {

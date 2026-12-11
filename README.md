@@ -32,7 +32,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:3000>. The landing page and signed-out Explore show labeled sample events. Sign in as the administrator and open **Manage** to create a live event. Use a customer account to book it and **My Tickets** to cancel it. Next.js proxies `/api` to port 8000. Set `TICKET_API_URL` before starting development or building to target a different API.
+Open <http://localhost:3000>. The homepage and Explore show the public upcoming catalog. An account is required to book tickets. Sign in as the administrator and open **Manage** to create a live event. Use a customer account to book it and **My Tickets** to cancel it. Next.js proxies `/api` to port 8000. Set `TICKET_API_URL` before starting development or building to target a different API.
 
 ## Booking rules
 

@@ -29,7 +29,7 @@ export function BoxProvider({ children }: { children: ReactNode }) {
   const [session, setCurrent] = useState<Session | null>(null)
   const [ready, setReady] = useState(false)
   const [live, setLive] = useState<Event[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState<string[]>([])
   const [demoTickets, setDemoTickets] = useState<DemoTicket[]>([])
@@ -39,7 +39,6 @@ export function BoxProvider({ children }: { children: ReactNode }) {
   const setSession = useCallback((value: Session | null) => {
     if (value) sessionStorage.setItem('box-session', JSON.stringify(value))
     else sessionStorage.removeItem('box-session')
-    setLive([])
     setBookings([])
     setCurrent(value)
   }, [])
@@ -53,10 +52,9 @@ export function BoxProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refresh = useCallback(async () => {
-    if (!session) return
     setLoading(true)
     setError('')
-    try { setLive((await api<ApiEvent[]>('/events', session.access_token)).map(fromApi)) }
+    try { setLive((await api<ApiEvent[]>(session ? '/events' : '/catalog', session?.access_token)).map(fromApi)) }
     catch (failure) {
       if (failure instanceof ApiError && failure.status === 401) setSession(null)
       else setError(failure instanceof Error ? failure.message : 'Events could not load.')
@@ -101,7 +99,7 @@ export function BoxProvider({ children }: { children: ReactNode }) {
     ...event, remaining: Math.max(0, event.remaining - demoTickets.filter(ticket => ticket.event.id === event.id).reduce((count, ticket) => count + ticket.quantity, 0)),
   }))
 
-  return <Context.Provider value={{ session, ready, events: session ? live : demos, examples: demos, loading, error, setSession, refresh, saved, toggleSave, demoTickets, addDemo, city, setCity, bookings, refreshBookings }}>
+  return <Context.Provider value={{ session, ready, events: live, examples: demos, loading, error, setSession, refresh, saved, toggleSave, demoTickets, addDemo, city, setCity, bookings, refreshBookings }}>
     <MotionConfig reducedMotion="user">{children}</MotionConfig>
   </Context.Provider>
 }

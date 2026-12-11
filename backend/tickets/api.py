@@ -204,6 +204,12 @@ def create_app(path: Path, admin: Credentials | None = None):
             )
             return [price_response(row, "price_cents", "ticket_price") for row in rows]
 
+    @app.get("/api/catalog")
+    def public_catalog():
+        fields = ("id", "name", "category", "venue", "starts_at", "ticket_price",
+                  "seats_available", "joined")
+        return [{field: event[field] for field in fields} for event in list_events()]
+
     @app.post("/api/events", status_code=201, dependencies=admin_only)
     def create_event(event: Event):
         with database() as db:

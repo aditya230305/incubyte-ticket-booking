@@ -48,8 +48,14 @@ export function Checkout({ id }: { id: string }) {
 
   function go(next: number) { setError(''); setStep(next) }
   const display = receipt?.event ?? event
-  if (!display) return <MissingEvent loading={loading} signedIn={!!session} path={`/book/${id}`} />
+  if (!display) return <MissingEvent loading={loading} />
   const current = display
+  if (!current.sample && !session && !receipt) {
+    return <section className="shell screen"><div className="paper"><h1>Sign in to reserve</h1>
+      <p>Sign in or create an account to book {current.title}.</p>
+      <Link className="pill primary" href={`/account?next=${encodeURIComponent(`/book/${id}`)}`}>Sign in <ArrowRight size={18} aria-hidden /></Link>
+    </div></section>
+  }
   const valid = isOpen(current) && quantity <= current.remaining && Number.isInteger(quantity) && quantity > 0
 
   async function confirm() {

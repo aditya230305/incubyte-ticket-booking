@@ -30,6 +30,7 @@ export function StatsStrip() {
 }
 
 export function Landing() {
+  const { events, loading, error, refresh } = useBox()
   const [slide, setSlide] = useState(0)
   const reduced = useReducedMotion()
   const selected = slides[slide]
@@ -55,7 +56,14 @@ export function Landing() {
         </div>
       </div>
     </section>
-    <section className="shell discover" id="discover">
+    <section className="shell screen" id="discover" aria-labelledby="upcoming-events">
+      <div className="section-heading"><div><p className="eyebrow">Live catalog</p><h2 id="upcoming-events">Upcoming events</h2></div><Link className="text-link" href="/explore">Search and filter <ArrowUpRight size={17} aria-hidden /></Link></div>
+      {error && <p className="error" role="alert">{error} <button onClick={() => void refresh()}>Retry</button></p>}
+      {loading && !events.length && <p role="status">Loading events…</p>}
+      {!loading && !error && !events.length && <p>No upcoming events are scheduled yet.</p>}
+      <div className="event-grid">{events.map((event, index) => <EventCard key={event.id} event={event} index={index} />)}</div>
+    </section>
+    <section className="shell discover" id="categories">
       <div className="section-heading"><div><p className="eyebrow">Find your next night</p><h2>Discover</h2></div><Link className="text-link" href="/explore">All events <ArrowUpRight size={17} aria-hidden /></Link></div>
       <div className="category-stack">{categories.map((category, index) => <Link className={`category-row ${category.key === 'Music' ? 'featured-category' : ''}`} href={`/explore?category=${category.key}`} key={category.key}>
         <span>{category.title}</span><span className="category-arrow"><ArrowRight aria-hidden /></span>
@@ -93,7 +101,7 @@ export function EventCard({ event, index = 0 }: { event: Event; index?: number }
 
 export function Explore() {
   const params = useSearchParams()
-  const { events, session, loading, ready, error, refresh, city } = useBox()
+  const { events, session, loading, error, refresh, city } = useBox()
   const [selected, setSelected] = useState<string | null>(null)
   const [search, setSearch] = useState<string | null>(null)
   const [sort, setSort] = useState('date')
@@ -111,7 +119,7 @@ export function Explore() {
   const indiaDay = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
   const visible = events.filter(event => {
     const date = new Date(event.date)
-    return (session || event.city === city)
+    return (!event.city || event.city === city)
       && (category === 'All events' || event.category === category)
       && [event.title, event.venue, event.type].some(value => value.toLowerCase().includes(query.trim().toLowerCase()))
       && event.venue.toLowerCase().includes(filter.venue.trim().toLowerCase())
@@ -122,16 +130,15 @@ export function Explore() {
   }).sort((a, b) => sort === 'popularity' ? (b.joined ?? 0) - (a.joined ?? 0) || Date.parse(a.date) - Date.parse(b.date) : Date.parse(a.date) - Date.parse(b.date))
   return <section className="shell screen">
     <div className="section-heading"><div><p className="eyebrow">{when === 'tonight' ? 'Tonight' : when === 'week' ? 'This week' : 'Upcoming events'}</p><h1>Explore</h1></div>
-      {!session && <Link className="pill outline" href="/account">Sign in for live events <ArrowUpRight size={17} aria-hidden /></Link>}</div>
+      {!session && <Link className="pill outline" href="/account">Sign in to book <ArrowUpRight size={17} aria-hidden /></Link>}</div>
     <CategoryTabs value={category} change={setSelected} />
     <div className="filters"><label>Search<input value={query} onChange={event => setSearch(event.target.value)} placeholder="Event, venue, or category" type="search" /></label><label>Sort by<select value={sort} onChange={event => setSort(event.target.value)}><option value="date">Date</option><option value="popularity">Popularity</option></select></label><button className="pill outline" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}><SlidersHorizontal size={16} aria-hidden /> Filters</button></div>
     {advanced && <div className="filter-panel">
       {([['venue', 'Venue', 'text'], ['from', 'From', 'date'], ['to', 'To', 'date'], ['min', 'Min price', 'number'], ['max', 'Max price', 'number']] as const).map(([key, label, type]) => <label key={key}>{label}<input type={type} min={type === 'number' ? 0 : undefined} value={filter[key]} onChange={event => setFilter({ ...filter, [key]: event.target.value })} /></label>)}
     </div>}
-    {!session && ready && <p className="muted small">Sample events for previewing Box Office.</p>}
     {error && <p className="error" role="alert">{error} <button onClick={() => void refresh()}>Retry</button></p>}
     {loading && <p role="status">Loading events…</p>}
-    {!loading && !visible.length && <div className="paper"><h2>No events found</h2><p>Try a different search or category.</p><Link className="text-link" href="/explore" onClick={() => { setSelected('All events'); setSearch(''); setFilter({ venue: '', from: '', to: '', min: '', max: '' }) }}>Clear filters <ArrowRight size={16} aria-hidden /></Link></div>}
+    {!loading && !error && !visible.length && <div className="paper"><h2>No events found</h2><p>Try a different search or category.</p><Link className="text-link" href="/explore" onClick={() => { setSelected('All events'); setSearch(''); setFilter({ venue: '', from: '', to: '', min: '', max: '' }) }}>Clear filters <ArrowRight size={16} aria-hidden /></Link></div>}
     <div className="event-grid">{visible.map((event, index) => <EventCard key={event.id} event={event} index={index} />)}</div>
     <BottomBar home />
   </section>
