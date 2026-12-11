@@ -1,10 +1,10 @@
 # Box Office
 
-Box Office is a React and Tailwind app for finding upcoming events, booking tickets, and cancelling bookings. Administrators can create and edit events, add seats, and delete events with no booking history. FastAPI serves the REST API and SQLite persists accounts, sessions, events, and bookings.
+Box Office is a Next.js App Router, TypeScript, and Tailwind app for finding upcoming events, booking tickets, and cancelling bookings. Administrators can create and edit events, add seats, and delete events with no booking history. FastAPI serves the REST API and SQLite persists accounts, sessions, events, and bookings.
 
 ## Run locally
 
-Use Python 3.11 or later with SQLite 3.35 or later, and Node.js 20 or later.
+Use Python 3.11 or later with SQLite 3.35 or later, and Node.js 22 or later.
 
 ### Backend
 
@@ -28,20 +28,35 @@ In another terminal, from the repository root:
 
 ```sh
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. Sign in as the administrator and create an event with a future start time. Then sign out, register a customer, and book the event. Use **My Bookings** to cancel it. Vite proxies `/api` to port 8000 during development and preview.
+Open <http://localhost:3000>. The landing page and signed-out Explore show labeled sample events. Sign in as the administrator and open **Manage** to create a live event. Use a customer account to book it and **My Tickets** to cancel it. Next.js proxies `/api` to port 8000. Set `TICKET_API_URL` before starting development or building to target a different API.
 
 ## Booking rules
 
 - Each event code is unique. Prices are stored in integer paise, and the booking records the price at purchase.
 - Booking and cancellation each run inside a SQLite write transaction. The inventory update and booking change commit together.
 - Sign-in returns an opaque bearer token valid for one hour. The database stores the token digest and a salted scrypt password hash.
-- Event times are stored in UTC and displayed in the browser's local timezone. Events with booking history are kept to preserve the associated records.
+- Event times are stored in UTC and displayed in India Standard Time on the public event screens. Events with booking history are kept to preserve the associated records.
 
-## Screenshots
+## Frontend guide
+
+| Route | Screen |
+| --- | --- |
+| `/` | Editorial landing, featured slides, categories, and discovery counts |
+| `/explore` | Event search, category and date filters, and date or popularity sorting |
+| `/events/[id]` | Details, venue link, availability, and reservation |
+| `/book/[id]` | Ticket quantity, attendee form, mock payment review, and confirmation |
+| `/tickets` | Upcoming tickets, past or cancelled bookings, and saved events |
+| `/account`, `/admin` | Registration, sign-in, and live event management |
+
+The shared palette lives in `frontend/app/globals.css` and is exposed to Tailwind in `frontend/tailwind.config.js`. The display and body faces are Bebas Neue and DM Sans. Placeholder photos are replaceable files in `frontend/public/placeholders`. Demo event copy and lineup are defined in `frontend/data/events.ts`. The existing FastAPI adapter is `frontend/lib/api.ts`. Live events use the API's real availability and confirmed ticket totals.
+
+Checkout does not collect card details or charge money. Attendee fields validate the client-side flow and are not sent to the current reservation API. For real payments, add a server-side order/payment endpoint and confirm the reservation only after validating the payment provider's result. Demo bookings and saved events are stored in the browser. Live bookings and cancellations use FastAPI.
+
+## Original assessment screenshots
 
 ### Upcoming events and admin controls
 
@@ -73,4 +88,4 @@ Copilot also reviewed the booking screens. The UI disables the action currently 
 
 Create a Docker Web Service from the repository root. Use `/healthz` as the health check and set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the service environment to initialize the administrator on first startup. Use a fresh password for the deployed admin and keep it out of Git.
 
-The Docker image serves React and the API on the same origin. For persistent SQLite data, attach a Render disk at `/app/data` and run one service instance. A free Render service is suitable for a disposable demo. Its local SQLite data can reset when the service restarts or redeploys.
+The Docker image runs the standalone Next.js server and FastAPI together. The public Next.js server proxies API requests to FastAPI on the loopback interface. For persistent SQLite data, attach a Render disk at `/app/data` and run one service instance. A free Render service is suitable for a disposable demo. Its local SQLite data can reset when the service restarts or redeploys.

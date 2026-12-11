@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS bookings (
 );
 CREATE INDEX IF NOT EXISTS events_time ON events(starts_at);
 CREATE INDEX IF NOT EXISTS bookings_user ON bookings(user_id);
+CREATE INDEX IF NOT EXISTS bookings_event_status ON bookings(event_id, status);
 """
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
@@ -193,7 +194,14 @@ def create_app(path: Path, admin: Credentials | None = None):
                 params.append(value)
         where = " AND ".join(clauses)
         with database() as db:
-            rows = db.execute(f"SELECT * FROM events WHERE {where} ORDER BY starts_at, id", params)
+            rows = db.execute(
+                f"""SELECT events.*, COALESCE((
+                    SELECT SUM(tickets) FROM bookings
+                    WHERE event_id = events.id AND status = 'confirmed'
+                ), 0) AS joined
+                FROM events WHERE {where} ORDER BY starts_at, id""",
+                params,
+            )
             return [price_response(row, "price_cents", "ticket_price") for row in rows]
 
     @app.post("/api/events", status_code=201, dependencies=admin_only)

@@ -93,6 +93,8 @@ class TicketAPITest(unittest.TestCase):
         status, booking = self.request("POST", f"{path}/book", {"tickets": 2}, customer)
         self.assertEqual(status, 201)
         self.assertEqual(booking["total_price"], "499.00")
+        _, updated_events = self.request("GET", "/api/events", token=customer)
+        self.assertEqual((updated_events[0]["joined"], updated_events[0]["seats_available"]), (2, 1))
 
         edited = {**payload, "ticket_price": "300.00", "seats_available": 1}
         self.assertEqual(self.request("PUT", path, edited, admin)[0], 200)
@@ -105,6 +107,8 @@ class TicketAPITest(unittest.TestCase):
         status, event = self.request("POST", f"{path}/add-seats", {"seats": 1}, admin)
         self.assertEqual(status, 200)
         self.assertEqual(event["seats_available"], 4)
+        _, updated_events = self.request("GET", "/api/events", token=customer)
+        self.assertEqual(updated_events[0]["joined"], 0)
         self.assertEqual(self.request("DELETE", path, token=admin)[0], 409)
 
     def test_authentication_and_admin_permissions(self):

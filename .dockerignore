@@ -9,3 +9,5 @@
 **/.env
 docs
 prompts
+**/.next
+**/*.tsbuildinfo
